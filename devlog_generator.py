@@ -17,7 +17,7 @@ Environment variables (never put keys in this file):
   AI_BASE_URL        default https://api.deepseek.com
   AI_MODEL           default deepseek-chat
 """
-import argparse, html, itertools, json, os, re, sys, urllib.request, urllib.error
+import argparse, html, itertools, json, os, re, sys, urllib.parse, urllib.request, urllib.error
 from pathlib import Path
 
 DEFAULT_USER = "MustafaBerisha-Quetzal"
@@ -82,7 +82,11 @@ def repo_devlog_files(repo):
         in_devlog_dir = any(is_devlog_name(p) for p in parts[:-1])
         if (in_devlog_dir or is_devlog_name(parts[-1])) and Path(parts[-1]).suffix.lower() in TEXT_EXT:
             if parts[-1].lower() in {"readme.md", "license"}: continue
-            yield node["path"], http_get(f"https://raw.githubusercontent.com/{full}/{branch}/{node['path']}")
+            url = f"https://raw.githubusercontent.com/{full}/{branch}/{urllib.parse.quote(node['path'])}"
+            try:
+                yield node["path"], http_get(url)
+            except Exception as e:
+                print(f"  ! skipped {full}/{node['path']}: {e}", file=sys.stderr)
 
 def local_devlog_files(root):
     root = Path(root)
@@ -133,7 +137,7 @@ def collect_logs(files):
 AI_PROMPT = ("You tidy a hobbyist hardware/software developer log. Keep the author's voice, wording "
              "and all facts. Only fix spelling/grammar and put each idea on its own line. Do NOT add "
              "new content. Keep any line containing an image (starting with ![ or <img) EXACTLY as is. "
-             "Remove the heading line (e.g. 'Devlog 3'). Output plain text only, no markdown fences. ")
+             "Remove the heading line (e.g. 'Devlog 3'). Output plain text only, no markdown fences.")
 
 def ai_clean(body):
     key = os.environ.get("DEEPSEEK_API_KEY")
@@ -296,7 +300,7 @@ def main():
     else:
         for repo in github_repos(a.user):
             try: files = list(repo_devlog_files(repo))
-            except urllib.error.URLError as e: print(f"  skip {repo['name']}: {e}"); continue
+            except Exception as e: print(f"  skip {repo['name']}: {e}"); continue
             r = process_project(repo["name"], files, use_ai)
             if r: done.append(r)
     # snippet for your DLOGS.html project list (paste manually)
